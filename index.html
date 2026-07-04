@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PINN Bird-Strike Surrogate — Composite Stiffened Panels</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F4F8; --panel:#FFFFFF; --ink:#16212C; --muted:#5B6B7C;
+  --steel:#1D4E7A; --steel2:#2B6DA8; --amber:#C77F1F; --ok:#2E7D51;
+  --warn:#A66A12; --bad:#B3402F; --line:#D7DEE7; --grid:rgba(43,91,138,.08);
+  --mono:'IBM Plex Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+  --sans:'IBM Plex Sans',system-ui,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+/* ---------- top nav ---------- */
+nav{display:flex;justify-content:space-between;align-items:center;gap:14px;
+  padding:18px 0;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+nav .logo{font-weight:700;font-size:15px}
+nav .logo span{font-family:var(--mono);color:var(--steel);font-size:11px;
+  letter-spacing:.12em;display:block;text-transform:uppercase}
+nav a{font-family:var(--mono);font-size:12px;color:var(--steel);
+  text-decoration:none;margin-left:18px;letter-spacing:.06em}
+nav a:hover{text-decoration:underline}
+
+/* ---------- hero ---------- */
+.hero{padding:64px 0 40px}
+.hero .eyebrow{font-family:var(--mono);font-size:12px;color:var(--amber);
+  letter-spacing:.18em;text-transform:uppercase;margin-bottom:14px}
+.hero h1{font-size:clamp(28px,4.4vw,46px);line-height:1.12;letter-spacing:-.01em;
+  max-width:820px}
+.hero p{margin-top:16px;max-width:680px;font-size:15.5px;line-height:1.65;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:14px;margin-top:36px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:18px 18px 14px;box-shadow:0 1px 2px rgba(22,33,44,.05)}
+.stat .num{font-family:var(--mono);font-size:30px;font-weight:600;color:var(--steel)}
+.stat .num em{font-style:normal;font-size:15px;color:var(--muted)}
+.stat .lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);margin-top:6px;line-height:1.5}
+
+/* ---------- sections ---------- */
+section{padding:44px 0}
+h2{font-size:22px;margin-bottom:6px}
+.sec-sub{font-family:var(--mono);font-size:12px;color:var(--muted);
+  letter-spacing:.08em;margin-bottom:24px}
+.tag{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 9px;
+  border-radius:3px;letter-spacing:.06em;vertical-align:middle}
+.tag.real{color:var(--ok);background:#E8F4EE;border:1px solid #BFDECE}
+.tag.demo{color:var(--warn);background:#FDF6E9;border:1px solid #EAD3A6}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 1px 2px rgba(22,33,44,.05)}
+.card .hd{padding:12px 16px;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--steel)}
+.card .bd{padding:16px}
+
+/* ---------- results table ---------- */
+.r2wrap{overflow-x:auto}
+table.r2{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+table.r2 th{font-family:var(--mono);font-size:10.5px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;
+  padding:7px 10px;border-bottom:1px solid var(--line)}
+table.r2 td{padding:7px 10px;border-bottom:1px solid #EDF1F6;vertical-align:middle}
+table.r2 .v{font-family:var(--mono);font-weight:600;white-space:nowrap}
+table.r2 .sd{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.r2bar{height:8px;background:#E8EDF4;border-radius:2px;overflow:hidden;min-width:110px}
+.r2bar i{display:block;height:100%;border-radius:2px;background:var(--steel2)}
+.r2bar i.dmg{background:var(--ok)}
+.r2bar i.low{background:var(--amber)}
+.pill{font-family:var(--mono);font-size:9.5px;padding:2px 7px;border-radius:3px;
+  letter-spacing:.05em;white-space:nowrap}
+.pill.dmg{color:var(--ok);background:#E8F4EE}
+.pill.en{color:#7A5410;background:#FDF6E9}
+.physrow{display:flex;justify-content:space-between;gap:10px;align-items:center;
+  font-size:12.5px;padding:8px 2px;border-bottom:1px solid #EDF1F6}
+.physrow:last-child{border-bottom:0}
+.physrow .v{font-family:var(--mono);font-weight:600;color:var(--ok)}
+.physrow .v.warn{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+
+/* ---------- demo ---------- */
+.demo-banner{border:1px dashed var(--warn);background:#FDF6E9;color:#7A5410;
+  font-size:12.5px;padding:9px 14px;border-radius:4px;margin-bottom:18px}
+.demo-banner b{font-family:var(--mono);letter-spacing:.06em}
+.dgrid{display:grid;grid-template-columns:380px 1fr;gap:18px}
+@media(max-width:960px){.dgrid{grid-template-columns:1fr}}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--steel);
+  letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px;padding:0}
+.frow{margin-bottom:11px}
+.frow label{font-size:13px;display:flex;justify-content:space-between;
+  align-items:baseline;margin-bottom:4px}
+.frow label .cur{font-family:var(--mono);font-size:12px;color:var(--steel);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--steel)}
+select{font-family:var(--mono);font-size:13px;padding:7px 9px;width:100%;
+  border:1px solid var(--line);border-radius:3px;background:#FBFCFE;color:var(--ink)}
+select:focus,input:focus,button:focus{outline:2px solid var(--steel2);outline-offset:1px}
+.selrow{margin-bottom:10px}
+.selrow label{font-size:13px;display:block;margin-bottom:4px}
+button.run{width:100%;padding:12px;font-family:var(--mono);font-size:13px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;color:#fff;background:var(--steel);
+  border:0;border-radius:4px;cursor:pointer;margin-top:4px}
+button.run:hover{background:var(--steel2)}
+.schem{background:#F7FAFD;border:1px solid var(--line);border-radius:4px;
+  padding:8px;margin-bottom:14px}
+.schem canvas{display:block;width:100%;height:auto}
+.schem .cap{font-family:var(--mono);font-size:10.5px;color:var(--muted);
+  text-align:center;margin-top:4px}
+.empty{padding:60px 24px;text-align:center;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;
+  padding:6px 2px;border-bottom:1px solid #EDF1F6}
+.kv:last-child{border-bottom:0}
+.kv .val{font-family:var(--mono);font-weight:600;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.kpi{border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:#FBFCFE}
+.kpi .lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.kpi .num{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--steel)}
+.badge{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 8px;
+  border-radius:3px;white-space:nowrap;color:var(--ok);background:#E8F4EE;
+  border:1px solid #BFDECE}
+.dbars .kv .bar{height:7px;background:#E8EDF4;border-radius:2px;overflow:hidden;
+  width:90px}
+.note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.55}
+
+/* ---------- method cards ---------- */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+.mcard .n{font-family:var(--mono);font-size:11px;color:var(--amber);margin-bottom:8px}
+.mcard h3{font-size:14.5px;margin-bottom:8px}
+.mcard p{font-size:12.5px;color:var(--muted);line-height:1.6}
+
+footer{margin-top:20px;padding:26px 0 44px;border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.7}
+@media (prefers-reduced-motion:no-preference){
+  .r2bar i{transition:width .5s ease}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <div class="logo">Bird-Strike PINN Surrogate
+    <span>M.Sc. thesis project · composite stiffened panels</span></div>
+  <div>
+    <a href="#results">Results</a><a href="#demo">Live demo</a><a href="#method">Method</a>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div class="eyebrow">Physics-Informed Neural Network · Abaqus/Explicit Surrogate</div>
+  <h1>Predicting composite damage from soft-body impact — in milliseconds instead of hours.</h1>
+  <p>A multi-head residual neural network trained on 1,114 explicit finite-element
+     simulations of bird strike on composite stiffened panels. Physics-informed
+     penalties teach the network that damage cannot heal — and it listened.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="num">0.967 <em>± 0.009</em></div>
+      <div class="lab">Damage-area R² · 5-fold cross-validated</div></div>
+    <div class="stat"><div class="num">100<em>%</em></div>
+      <div class="lab">Irreversibility compliance on unseen test data</div></div>
+    <div class="stat"><div class="num">0.975</div>
+      <div class="lab">Displacement R² (3 ms &amp; 6 ms)</div></div>
+    <div class="stat"><div class="num">1,114</div>
+      <div class="lab">Abaqus/Explicit simulations · DOE campaign</div></div>
+  </div>
+</div>
+
+<!-- ================= RESULTS ================= -->
+<section id="results">
+  <h2>Validated performance <span class="tag real">REAL RESULTS</span></h2>
+  <div class="sec-sub">5-fold cross-validation · mean ± SD over held-out test folds · physical units</div>
+
+  <div class="card">
+    <div class="hd"><span class="eyebrow">Per-target R² — 18 responses at 3 ms and 6 ms</span></div>
+    <div class="bd r2wrap"><table class="r2" id="r2table">
+      <tr><th>Target</th><th>Group</th><th>R² (mean ± SD)</th><th></th></tr>
+    </table>
+    <p class="note">Damage areas and displacement — the thesis's primary objective — are
+    predicted with high, split-independent accuracy. Energy channels score lower in
+    linear-space R²: they are trained in log space and dominated by a few very large
+    absolute errors (heavy-tailed), and ALLAE is a solver-quality diagnostic with an
+    inherently low predictability ceiling. See the thesis discussion for the full analysis.</p>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="hd"><span class="eyebrow">Physics check on unseen test predictions</span></div>
+      <div class="bd">
+        <div class="physrow"><span>Irreversibility — fibre tensile</span><span class="v">100.0% ± 0.0%</span></div>
+        <div class="physrow"><span>Irreversibility — fibre compressive</span><span class="v">100.0% ± 0.0%</span></div>
+        <div class="physrow"><span>Irreversibility — matrix tensile</span><span class="v">100.0% ± 0.0%</span></div>
+        <div class="physrow"><span>Irreversibility — matrix compressive</span><span class="v">100.0% ± 0.0%</span></div>
+        <div class="physrow"><span>Stability ALLAE &lt; 0.1·ALLIE @ 3 ms</span><span class="v warn">91.6% ± 7.1%</span></div>
+        <div class="physrow"><span>Stability ALLAE &lt; 0.1·ALLIE @ 6 ms</span><span class="v warn">67.0% ± 5.6%</span></div>
+        <p class="note">The network satisfies damage monotonicity — d(6 ms) ≥ d(3 ms) —
+        on every single unseen prediction, across all folds. The raw simulations
+        themselves violate the 10% artificial-energy bound in most runs, so the
+        stability constraint was deliberately kept soft.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="eyebrow">Group summary</span></div>
+      <div class="bd">
+        <div class="kv"><span>Micro — 4 damage areas (8 targets)</span>
+          <span class="val" style="color:var(--ok)">0.967 ± 0.009</span></div>
+        <div class="kv"><span>Displacement (2 targets)</span>
+          <span class="val" style="color:var(--ok)">0.975 / 0.974</span></div>
+        <div class="kv"><span>Macro incl. energies (10 targets)</span>
+          <span class="val">0.463 ± 0.054</span></div>
+        <div class="kv"><span>Protocol</span><span class="val">5-fold CV, no leakage</span></div>
+        <div class="kv"><span>Physics loss</span><span class="val">irreversibility + stability</span></div>
+        <p class="note">Every number on this page in the green "REAL RESULTS"
+        sections is taken verbatim from the model's cross-validation report.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEMO ================= -->
+<section id="demo">
+  <h2>Try the surrogate <span class="tag demo">INTERACTIVE DEMO</span></h2>
+  <div class="sec-sub">Explore how design choices drive impact response — computed instantly in your browser</div>
+
+  <div class="demo-banner"><b>DEMO MODE.</b> This interactive panel uses a
+  representative response surface with the same physics constraints — not the
+  trained network weights (those require a model server). The validated
+  performance above is the real result; this demo illustrates the workflow.</div>
+
+  <div class="dgrid">
+    <div class="card">
+      <div class="hd"><span class="eyebrow">Design parameters</span></div>
+      <div class="bd">
+        <div class="schem">
+          <canvas id="xsec" width="640" height="360"
+                  aria-label="Stiffener cross-section, drawn to scale"></canvas>
+          <div class="cap" id="xsecCap">stiffener cross-section (to scale)</div>
+        </div>
+        <form id="form">
+          <fieldset><legend>Laminate</legend><div id="fsLaminate"></div></fieldset>
+          <fieldset><legend>Stiffener geometry (mm)</legend><div id="fsStiff"></div></fieldset>
+          <fieldset><legend>Configuration</legend><div id="fsConfig"></div></fieldset>
+          <button class="run" type="submit">Run prediction</button>
+        </form>
+      </div>
+    </div>
+    <div id="dres">
+      <div class="card"><div class="empty">
+        <div style="font-size:15px;color:var(--ink);margin-bottom:6px">No prediction yet</div>
+        Move the sliders, pick a stiffener type, and run a prediction.<br>
+        The cross-section drawing updates live, to scale.
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= METHOD ================= -->
+<section id="method">
+  <h2>How it works</h2>
+  <div class="sec-sub">The four ideas that made the damage predictions accurate</div>
+  <div class="mgrid">
+    <div class="mcard"><div class="n">01</div><h3>Multi-head residual network</h3>
+      <p>A shared residual trunk feeds two private heads — one for macro responses
+      (displacement, energies), one for the four composite damage areas — so the
+      large energy gradients can no longer drown out the subtle fracture signals.</p></div>
+    <div class="mcard"><div class="n">02</div><h3>Fourier feature inputs</h3>
+      <p>The continuous design inputs are lifted onto a random sinusoidal basis,
+      letting the network capture the sharp, threshold-governed variation of
+      damage across the design space.</p></div>
+    <div class="mcard"><div class="n">03</div><h3>Physics-informed loss</h3>
+      <p>Soft penalties encode two laws: damage can only grow in time
+      (irreversibility), and artificial solver energy must stay bounded.
+      The trained model obeys the first on 100% of unseen predictions.</p></div>
+    <div class="mcard"><div class="n">04</div><h3>5-fold cross-validation</h3>
+      <p>Every reported number is the mean ± SD over five disjoint held-out test
+      folds with scalers re-fitted per fold — accuracy that does not depend on a
+      lucky data split.</p></div>
+  </div>
+</section>
+
+<footer>
+  Physics-informed neural surrogate of Abaqus/Explicit soft-body impact simulations ·
+  composite stiffened panels · results sections show verbatim cross-validation output;
+  the interactive panel is an illustrative demo · research project, not a certification instrument.
+</footer>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const fmt=v=>{const a=Math.abs(v);
+  if(a>=1e6)return (v/1e6).toFixed(2)+" M";
+  if(a>=1e3)return (v/1e3).toFixed(1)+" k";
+  if(a>=10)return v.toFixed(1);
+  return v.toFixed(3);};
+
+/* =====================================================================
+   REAL v4 CROSS-VALIDATED R² (verbatim from the validation report)
+   ===================================================================== */
+const R2=[
+ ["disp_3ms",.975,.013,"disp"],["fiber_tensile_3ms",.987,.003,"dmg"],
+ ["fiber_compressive_3ms",.993,.003,"dmg"],["matrix_tensile_3ms",.938,.045,"dmg"],
+ ["matrix_compressive_3ms",.958,.008,"dmg"],["ALLIE_3ms",-.371,.342,"en"],
+ ["ALLKE_3ms",.635,.145,"en"],["ALLAE_3ms",.417,.253,"en"],["ALLSE_3ms",.316,.253,"en"],
+ ["disp_6ms",.974,.013,"disp"],["fiber_tensile_6ms",.987,.002,"dmg"],
+ ["fiber_compressive_6ms",.992,.004,"dmg"],["matrix_tensile_6ms",.938,.034,"dmg"],
+ ["matrix_compressive_6ms",.944,.012,"dmg"],["ALLIE_6ms",.464,.091,"en"],
+ ["ALLKE_6ms",.610,.149,"en"],["ALLAE_6ms",.190,.403,"en"],["ALLSE_6ms",.418,.075,"en"]];
+(function buildR2(){
+  const tb=$("#r2table");
+  for(const [name,r2,sd,grp] of R2){
+    const w=Math.max(0,Math.min(1,r2))*100;
+    const cls=grp==="dmg"?"dmg":(r2<0.7?"low":"");
+    const pill=grp==="dmg"?'<span class="pill dmg">DAMAGE</span>'
+             :grp==="en"?'<span class="pill en">ENERGY · log-scaled</span>'
+             :'<span class="pill" style="color:var(--steel);background:#EAF1F8">DISPLACEMENT</span>';
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${name}</td><td>${pill}</td>
+      <td><span class="v">${r2>=0?r2.toFixed(3):r2.toFixed(3)}</span>
+          <span class="sd"> ± ${sd.toFixed(3)}</span></td>
+      <td><div class="r2bar"><i class="${cls}" style="width:${w}%"></i></div></td>`;
+    tb.appendChild(tr);
+  }
+})();
+
+/* =====================================================================
+   INTERACTIVE DEMO (illustrative response surface — clearly labeled)
+   ===================================================================== */
+const CONT=[
+ {k:"thickness",label:"Panel thickness class",min:1,max:5,step:0.1,val:3,grp:"lam"},
+ {k:"ns",label:"Stiffeners on panel",min:2,max:8,step:1,val:4,grp:"lam"},
+ {k:"tp",label:"Ply thickness (mm)",min:0.10,max:0.20,step:0.005,val:0.125,grp:"lam"},
+ {k:"web_h",label:"Web height",min:30,max:80,step:1,val:50,grp:"geo"},
+ {k:"flange_w",label:"Flange width",min:30,max:80,step:1,val:50,grp:"geo"},
+ {k:"web_t",label:"Web thickness",min:2,max:6,step:0.125,val:3.125,grp:"geo"},
+ {k:"flange_t",label:"Flange thickness",min:1,max:4,step:0.125,val:1.5625,grp:"geo"},
+ {k:"length",label:"Stiffener length",min:400,max:600,step:10,val:500,grp:"geo"}];
+const CATS=[
+ {k:"ply",label:"Ply orientation schedule",
+  options:["[0/90]s","[±45]s","[0/±45/90]s (quasi-iso)","[0/90/±45]2s"],
+  factor:{"[0/90]s":1.10,"[±45]s":0.92,"[0/±45/90]s (quasi-iso)":1.00,"[0/90/±45]2s":0.96}},
+ {k:"mat",label:"Material orientation",options:["0°","45°","90°"],
+  factor:{"0°":1.00,"45°":1.06,"90°":1.12}},
+ {k:"stype",label:"Stiffener type",options:["T-section","I-section","Straight blade"],
+  factor:{"T-section":1.00,"I-section":0.88,"Straight blade":1.18}}];
+const DLBL={fiber_tensile:"Fibre tensile",fiber_compressive:"Fibre compressive",
+  matrix_tensile:"Matrix tensile",matrix_compressive:"Matrix compressive"};
+
+const nrm=(v,c)=>(v-c.min)/(c.max-c.min);
+function predict(raw,cats){
+  const x={};CONT.forEach(c=>x[c.k]=nrm(raw[c.k],c));
+  const S=Math.min(1,Math.max(0,
+    0.32*x.thickness+0.16*x.ns+0.10*x.tp+0.14*x.web_h+0.10*x.flange_w
+    +0.08*x.web_t+0.06*x.flange_t+0.04*x.length));
+  const kd=CATS[0].factor[cats.ply]*CATS[1].factor[cats.mat]*CATS[2].factor[cats.stype];
+  const wob=a=>1+0.10*Math.sin(6*x.web_h+3*x.thickness+a)
+              +0.06*Math.cos(4*x.flange_w+2*x.ns+a);
+  const disp3=14*Math.exp(-1.35*S)*(0.9+0.2*kd)*wob(0.3);
+  const disp6=disp3*(1.03+0.05*(1-S));
+  const base3={fiber_tensile:3200,fiber_compressive:9000,
+               matrix_tensile:26000,matrix_compressive:5200};
+  const grow={fiber_tensile:1.28,fiber_compressive:1.14,
+              matrix_tensile:1.06,matrix_compressive:1.42};
+  const out={disp_3ms:disp3,disp_6ms:disp6};
+  let i=0;
+  for(const m in base3){
+    const d3=base3[m]*kd*Math.exp(-1.7*S)*wob(1.1+0.7*i);
+    out[m+"_3ms"]=Math.max(d3,0);
+    out[m+"_6ms"]=Math.max(d3*(grow[m]+0.22*(1-S)),0); i++;
+  }
+  const E0=2.8e6;
+  const ie3=E0*(0.10+0.14*S)*kd*wob(2.2), ie6=ie3*(9.5+5*S);
+  out.ALLIE_3ms=ie3;out.ALLIE_6ms=ie6;
+  out.ALLKE_3ms=E0*(0.85-0.35*S)*wob(2.9);
+  out.ALLKE_6ms=out.ALLKE_3ms*(0.55+0.15*(1-S));
+  out.ALLAE_3ms=Math.min(0.055+0.035*(1-S),0.098)*ie3;
+  out.ALLAE_6ms=Math.min(0.075+0.045*(1-S),0.120)*ie6;
+  out.ALLSE_3ms=0.30*ie3*wob(3.7);out.ALLSE_6ms=0.42*ie6;
+  return out;
+}
+
+/* ---- form ---- */
+function buildForm(){
+  for(const c of CONT){
+    const host=c.grp==="geo"?$("#fsStiff"):$("#fsLaminate");
+    const row=document.createElement("div");row.className="frow";
+    row.innerHTML=`<label for="in_${c.k}">${c.label}
+        <span class="cur" id="cur_${c.k}">${c.val}</span></label>
+      <input type="range" id="in_${c.k}" min="${c.min}" max="${c.max}"
+             step="${c.step}" value="${c.val}">`;
+    host.appendChild(row);
+  }
+  for(const c of CATS){
+    const div=document.createElement("div");div.className="selrow";
+    div.innerHTML=`<label for="sel_${c.k}">${c.label}</label>
+      <select id="sel_${c.k}">${c.options.map(o=>`<option>${o}</option>`).join("")}</select>`;
+    $("#fsConfig").appendChild(div);
+  }
+  document.querySelectorAll("#form input,#form select")
+    .forEach(el=>el.addEventListener("input",onInput));
+  onInput();
+}
+function readInputs(){
+  const raw={},cats={};
+  CONT.forEach(c=>raw[c.k]=parseFloat($("#in_"+c.k).value));
+  CATS.forEach(c=>cats[c.k]=$("#sel_"+c.k).value);
+  return {raw,cats};
+}
+function onInput(){
+  CONT.forEach(c=>$("#cur_"+c.k).textContent=$("#in_"+c.k).value);
+  drawXsec();
+}
+
+/* ---- canvas cross-section, to scale ---- */
+function drawXsec(){
+  const cv=$("#xsec"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="rgba(43,91,138,.10)";ctx.lineWidth=1;
+  for(let g=0;g<=W;g+=32){ctx.beginPath();ctx.moveTo(g,0);ctx.lineTo(g,H);ctx.stroke();}
+  for(let g=0;g<=H;g+=32){ctx.beginPath();ctx.moveTo(0,g);ctx.lineTo(W,g);ctx.stroke();}
+  const {raw,cats}=readInputs();
+  const h=raw.web_h,fw=raw.flange_w,wt=raw.web_t,ft=raw.flange_t;
+  const kind=cats.stype.startsWith("I")?"I":cats.stype.startsWith("Str")?"blade":"T";
+  const s=Math.min((W*0.55)/Math.max(fw,wt),(H*0.58)/(h+2*ft));
+  const cx=W/2,baseY=H-64;
+  const ph=h*s,pfw=fw*s,pwt=Math.max(wt*s,2),pft=Math.max(ft*s,2);
+  ctx.fillStyle="#C9D6E4";ctx.strokeStyle="#8FA6BC";ctx.lineWidth=2;
+  ctx.fillRect(50,baseY,W-100,15);ctx.strokeRect(50,baseY,W-100,15);
+  const mem=(x,y,w2,h2)=>{ctx.fillStyle="#DCE9F5";ctx.strokeStyle="#1D4E7A";
+    ctx.lineWidth=3;ctx.fillRect(x,y,w2,h2);ctx.strokeRect(x,y,w2,h2);};
+  mem(cx-pwt/2,baseY-ph,pwt,ph);
+  if(kind!=="blade")mem(cx-pfw/2,baseY-ph-pft,pfw,pft);
+  if(kind==="I")mem(cx-pfw/2,baseY-pft,pfw,pft);
+  ctx.strokeStyle="#A66A12";ctx.fillStyle="#7A5410";ctx.lineWidth=1.5;
+  ctx.font="600 15px 'IBM Plex Mono',monospace";
+  const dx=cx+Math.max(pfw,pwt)/2+24;
+  ctx.beginPath();ctx.moveTo(dx,baseY);ctx.lineTo(dx,baseY-ph);ctx.stroke();
+  ctx.fillText(`h = ${h}`,dx+8,baseY-ph/2);
+  if(kind!=="blade"){
+    const dy=baseY-ph-pft-16;
+    ctx.beginPath();ctx.moveTo(cx-pfw/2,dy);ctx.lineTo(cx+pfw/2,dy);ctx.stroke();
+    ctx.fillText(`w = ${fw}`,cx-24,dy-7);
+  }
+  ctx.fillStyle="#5B6B7C";ctx.font="13px 'IBM Plex Mono',monospace";
+  ctx.fillText(`web t = ${wt}   flange t = ${ft}  (mm)`,56,H-14);
+  $("#xsecCap").textContent=
+    `${kind==="blade"?"straight-blade":kind+"-section"} stiffener — drawn to scale`;
+}
+
+/* ---- run + render ---- */
+$("#form").addEventListener("submit",ev=>{
+  ev.preventDefault();
+  const {raw,cats}=readInputs();
+  render(predict(raw,cats));
+});
+function render(out){
+  const dk=Object.keys(DLBL);
+  const max6=Math.max(...dk.map(k=>out[k+"_6ms"]),1e-9);
+  const rows=dk.map(k=>{
+    const a=out[k+"_3ms"],b=out[k+"_6ms"];
+    return `<div class="kv"><span>${DLBL[k]}</span>
+      <span><span class="val">${fmt(a)}</span>
+      &nbsp;→&nbsp;<span class="val" style="color:var(--steel2)">${fmt(b)}</span>
+      &nbsp;<span class="badge">✓</span></span></div>`;
+  }).join("");
+  const r3=100*out.ALLAE_3ms/out.ALLIE_3ms, r6=100*out.ALLAE_6ms/out.ALLIE_6ms;
+  $("#dres").innerHTML=`
+    <div class="card">
+      <div class="hd"><span class="eyebrow">Predicted response — 3 ms → 6 ms</span>
+        <span class="tag demo">DEMO</span></div>
+      <div class="bd">
+        <div class="kpis">
+          <div class="kpi"><div class="lab">Displacement 3 ms → 6 ms</div>
+            <span class="num">${fmt(out.disp_3ms)} → ${fmt(out.disp_6ms)}</span></div>
+          <div class="kpi"><div class="lab">ALLAE / ALLIE (3 / 6 ms)</div>
+            <span class="num">${r3.toFixed(1)}% / ${r6.toFixed(1)}%</span></div>
+        </div>
+        <div class="dbars">
+          <div class="kv" style="border-bottom:1px solid var(--line)">
+            <span style="font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+            text-transform:uppercase;color:var(--muted)">Damage areas (✓ = irreversibility holds)</span><span></span></div>
+          ${rows}
+        </div>
+        <div style="margin-top:12px">
+          ${["ALLIE","ALLKE","ALLAE","ALLSE"].map(e=>
+            `<div class="kv"><span>${e}</span>
+             <span><span class="val">${fmt(out[e+"_3ms"])}</span>
+             &nbsp;→&nbsp;<span class="val" style="color:var(--steel2)">${fmt(out[e+"_6ms"])}</span></span></div>`).join("")}
+        </div>
+        <p class="note">Illustrative demo values with enforced physics — damage at
+        6 ms is always ≥ damage at 3 ms, and artificial energy stays bounded relative
+        to internal energy, mirroring the constraints the real network was trained with.</p>
+      </div>
+    </div>`;
+}
+buildForm();
+</script>
+</body>
+</html>
